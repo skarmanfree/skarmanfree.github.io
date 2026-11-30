@@ -22,10 +22,10 @@ Date: 2026-11-30 · Status: accepted
 
 ## ADR-002 · Hosting: GitHub Pages
 
-Date: 2026-11-30 · Status: proposed
+Date: 2026-11-30 · Status: accepted
 
 **Context.** The WAV is 42.7 MB and the zip 49.6 MB. Cloudflare Pages, used for other projects, refuses files over 25 MiB, so it would need R2 for the audio (a payment method on the account and `Content-Disposition` headers on the objects, because `download` is ignored cross-origin). GitHub Pages serves files up to 100 MB (the git push limit), sites up to 1 GB, with a soft limit of 100 GB of traffic per month, for free, and supports Range requests for seeking.
 
-**Decision.** GitHub Pages, publishing the `main` branch root. Under a dedicated GitHub organisation (`skarmanfree`, free) the URL is `https://skarmanfree.github.io/gianna/` and carries no personal name; under a personal account it would be `https://<username>.github.io/skar-manfree/gianna/`, which shows the owner's name. Pending the choice of account.
+**Decision.** GitHub Pages, publishing the `main` branch root, in the repository `skarmanfree/skarmanfree.github.io` of a dedicated free organisation. That repository name makes it the organisation site, so pages live at `https://skarmanfree.github.io/<slug>/`. A personal account was rejected: its URL (`https://<username>.github.io/...`) would show the owner's name. Commits use the author `Skar & Manfree <skarmanfree@users.noreply.github.com>` (set in the local git config) for the same reason.
 
-**Consequences.** Publishing a song is a merge to `main`. Pages also serves `docs/`, `scripts/` and `README.md`: they must hold no personal data. The `og:` and canonical URLs in each page depend on the chosen account. The repository must be public on the free plan.
+**Consequences.** Publishing a song is a merge to `main`. Pages also serves `docs/`, `scripts/` and `README.md`: they must hold no personal data. The `og:` and canonical URLs in each page are absolute and use this host. The repository must be public on the free plan.
