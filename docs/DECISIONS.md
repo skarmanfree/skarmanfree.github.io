@@ -1,0 +1,31 @@
+# Decision log (ADR)
+
+Every decision that cannot be read from the code lives here.
+Format: number, date, status, context, decision, consequences.
+An accepted decision is never edited: a new ADR supersedes or amends it and cites it.
+
+Statuses: `accepted` · `amended by ADR-xxx` · `superseded by ADR-xxx` · `proposed`
+
+---
+
+## ADR-001 · Static page per song, files built ahead
+
+Date: 2026-11-30 · Status: accepted
+
+**Context.** We need a page to send a song around: cover, player, and downloads of the MP3, the WAV and "everything" in one zip. Free services come close but not all the way: Bandcamp converts formats and has player and cover, but has no single zip with every format and caps free downloads per month; SoundCloud offers one file only; DISCO and untitled.stream are aimed at industry sharing and are limited or paid.
+
+**Decision.** A hand-written static page per song (HTML/CSS and a small player script, no framework, no build step). `scripts/prepare_song.py` builds the served files from the masters: a copy of the WAV, the MP3 with ID3v2.3 tags (title, artist, year, cover; the audio bytes are unchanged), the zip, a 1000 px cover for the page and link previews, and icons. The zip is built ahead, so no server is needed. Downloads use the `download` attribute to give readable file names (`Skar & Manfree, Maury J - Gianna.mp3`) while URLs stay ASCII. The Montserrat font (SIL OFL) is self-hosted so the page makes no third-party requests; there are no analytics or cookies. Pages show no personal data.
+
+**Consequences.** Hosting is any static host that serves files of about 50 MB (see ADR-002). Each song adds roughly 100 MB to the repository (WAV twice: alone and in the zip). Adding a song means running the script and copying one HTML file. In-app browsers (Instagram, Facebook, TikTok) often block downloads: the page detects them and suggests opening Safari or Chrome.
+
+---
+
+## ADR-002 · Hosting: GitHub Pages
+
+Date: 2026-11-30 · Status: proposed
+
+**Context.** The WAV is 42.7 MB and the zip 49.6 MB. Cloudflare Pages, used for other projects, refuses files over 25 MiB, so it would need R2 for the audio (a payment method on the account and `Content-Disposition` headers on the objects, because `download` is ignored cross-origin). GitHub Pages serves files up to 100 MB (the git push limit), sites up to 1 GB, with a soft limit of 100 GB of traffic per month, for free, and supports Range requests for seeking.
+
+**Decision.** GitHub Pages, publishing the `main` branch root. Under a dedicated GitHub organisation (`skarmanfree`, free) the URL is `https://skarmanfree.github.io/gianna/` and carries no personal name; under a personal account it would be `https://<username>.github.io/skar-manfree/gianna/`, which shows the owner's name. Pending the choice of account.
+
+**Consequences.** Publishing a song is a merge to `main`. Pages also serves `docs/`, `scripts/` and `README.md`: they must hold no personal data. The `og:` and canonical URLs in each page depend on the chosen account. The repository must be public on the free plan.
