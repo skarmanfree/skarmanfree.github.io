@@ -29,3 +29,15 @@ Date: 2026-11-30 · Status: accepted
 **Decision.** GitHub Pages, publishing the `main` branch root, in the repository `skarmanfree/skarmanfree.github.io` of a dedicated free organisation. That repository name makes it the organisation site, so pages live at `https://skarmanfree.github.io/<slug>/`. A personal account was rejected: its URL (`https://<username>.github.io/...`) would show the owner's name. Commits use the author `Skar & Manfree <skarmanfree@users.noreply.github.com>` (set in the local git config) for the same reason.
 
 **Consequences.** Publishing a song is a merge to `main`. Pages also serves `docs/`, `scripts/` and `README.md`: they must hold no personal data. The `og:` and canonical URLs in each page are absolute and use this host. The repository must be public on the free plan.
+
+---
+
+## ADR-003 · GitHub access: organisation token in the Keychain, used by this repository only
+
+Date: 2026-11-30 · Status: accepted
+
+**Context.** The token in the global git credential helper is a fine-grained token owned by the personal account: GitHub refuses it on `skarmanfree` repositories (403, "admin access to the organization"). No SSH key is registered. Pushes and pull requests through the REST API need a token whose resource owner is the organisation.
+
+**Decision.** A fine-grained token with resource owner `skarmanfree` (Administration, Contents and Pull requests: read and write) lives in the macOS Keychain as `skarmanfree-github-token`. `scripts/setup-github-token.sh`, run once by the owner, stores it and sets a repository-local credential helper that reads it, after clearing the inherited helpers. The token never appears in files, command lines or logs.
+
+**Consequences.** Other repositories keep the personal token. A new machine needs the setup script again. When the token expires, rerun the script with a new one (`-U` updates the Keychain item).

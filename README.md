@@ -30,6 +30,11 @@ index.html         redirects to the latest song
 Keep every file under 100 MB (GitHub refuses larger files) and the whole
 site under 1 GB.
 
+## GitHub access
+
+Run `scripts/setup-github-token.sh` once in Terminal (see ADR-003): it stores the
+organisation token in the Keychain and makes this repository use it.
+
 ## Preview locally
 
 ```sh

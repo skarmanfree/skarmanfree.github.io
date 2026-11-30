@@ -8,6 +8,7 @@
 
 ## Next
 
-- [ ] Create the `skarmanfree` organisation on GitHub — owner (web only, no API)
-- [ ] Create `skarmanfree/skarmanfree.github.io` and open the PR — blocked on the organisation
+- [x] `skarmanfree` organisation created on GitHub
+- [ ] Organisation token + `scripts/setup-github-token.sh` (ADR-003) — owner
+- [ ] Create `skarmanfree/skarmanfree.github.io` and open the PR — blocked on the token
 - [ ] Enable GitHub Pages on `main` and check the link preview on WhatsApp — owner (deploys are manual)
