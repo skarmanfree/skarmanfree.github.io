@@ -10,7 +10,7 @@ Statuses: `accepted` · `amended by ADR-xxx` · `superseded by ADR-xxx` · `prop
 
 ## ADR-001 · Static page per song, files built ahead
 
-Date: 2026-11-30 · Status: accepted
+Date: 2026-11-30 · Status: amended by ADR-004
 
 **Context.** We need a page to send a song around: cover, player, and downloads of the MP3, the WAV and "everything" in one zip. Free services come close but not all the way: Bandcamp converts formats and has player and cover, but has no single zip with every format and caps free downloads per month; SoundCloud offers one file only; DISCO and untitled.stream are aimed at industry sharing and are limited or paid.
 
@@ -41,3 +41,15 @@ Date: 2026-11-30 · Status: accepted
 **Decision.** A fine-grained token with resource owner `skarmanfree` (Administration, Contents and Pull requests: read and write) lives in the macOS Keychain as `skarmanfree-github-token`. `scripts/setup-github-token.sh`, run once by the owner, stores it and sets a repository-local credential helper that reads it, after clearing the inherited helpers. The token never appears in files, command lines or logs.
 
 **Consequences.** Other repositories keep the personal token. A new machine needs the setup script again. When the token expires, rerun the script with a new one (`-U` updates the Keychain item).
+
+---
+
+## ADR-004 · Several versions per page; the "download all" zip is a GitHub Release asset
+
+Date: 2026-12-16 · Status: accepted · Amends ADR-001
+
+**Context.** Gianna gets a second version, the Extended Mix (WAV 61.8 MB). The zip with both versions, both formats and the cover is about 120 MB: GitHub refuses files over 100 MB in a repository, so Pages cannot serve it. Alternatives considered: building the zip in the browser from the hosted files (about 120 MB held in memory, fragile on phones, lost if the page is closed); one zip per version (not "everything"); Cloudflare R2 (needs a payment method, see ADR-002).
+
+**Decision.** A page lists every version of the song, each with its own MP3 and WAV downloads, and one player plays the selected version. MP3 and WAV files stay in the repository and are served by Pages (same origin, so the `download` attribute sets readable names, and Range requests work for the player). The zip is built into `dist/` (ignored by git) and uploaded by `scripts/upload_release.py` as an asset of a GitHub Release tagged with the song slug. Release assets take files up to 2 GB and are served with `Content-Disposition: attachment`; their names may only use `A-Za-z0-9._-`, so the readable names live inside the zip. The release is created as a draft: the owner publishes it together with the merge, because deploys are manual (it is the same step as making the page live). The old one-version zip leaves the repository.
+
+**Consequences.** Publishing a song with a zip takes two clicks: publish the draft release, merge the PR. The page links the asset by its final URL (`/releases/download/<slug>/<name>`), which answers 404 until the release is published. The repository no longer stores the WAVs twice.
