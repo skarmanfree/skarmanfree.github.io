@@ -1,21 +1,25 @@
 #!/usr/bin/env python3
-"""Build the downloadable files of one song page.
+"""Build the downloadable files of one song page (one or more versions).
 
-Reads the masters (one .wav, one .mp3 and one cover image anywhere under --src)
-and writes into <repo>/<slug>/:
+Reads the masters under --src: for every --track, <STEM>.wav and <STEM>.mp3
+(searched recursively), plus the only cover image in the folder. Writes:
 
-  <stem>.wav     copy of the WAV master
-  <stem>.mp3     the MP3 with ID3v2.3 tags (title, artist, year, cover)
-  <stem>.zip     "download all": WAV + tagged MP3 + full-size cover
-  cover.jpg      1000 px cover for the page and link previews
-  icon-180.png   touch icon
-  icon-64.png    favicon
+  <slug>/<file>.wav    copy of each WAV master
+  <slug>/<file>.mp3    each MP3 with ID3v2.3 tags (title, artist, album, track, year, cover)
+  <slug>/cover.jpg     1000 px cover for the page and link previews
+  <slug>/icon-180.png  touch icon
+  <slug>/icon-64.png   favicon
+  dist/<slug>.zip      "download all": every WAV and MP3 plus the full-size cover,
+                       uploaded as a release asset by upload_release.py (ADR-004)
 
-The masters are only read, never modified. Needs macOS `sips`.
+<file> is the slug of "<artist> <track title>". The masters are only read.
+Needs macOS `sips` and `afinfo`.
 
 Usage:
-  python3 -I scripts/prepare_song.py --src "<folder>" --slug gianna \
-      --title "Gianna" --artist "Skar & Manfree, Maury J" --year 2026
+  python3 -I scripts/prepare_song.py --src "<folder>" --slug gianna --title "Gianna" \\
+      --artist "Skar & Manfree, Maury J" --year 2026 \\
+      --track "Gianna" "Skar & Manfree, Maury J - Gianna" \\
+      --track "Gianna (Extended Mix)" "Skar & Manfree - Gianna (Extended Mix)"
 """
 
 import argparse
@@ -31,13 +35,19 @@ import zipfile
 REPO = pathlib.Path(__file__).resolve().parent.parent
 
 
-def find_one(src: pathlib.Path, suffixes: tuple[str, ...]) -> pathlib.Path:
-    hits = sorted(
+def find_files(src: pathlib.Path, suffixes: tuple[str, ...], stem: str | None = None) -> list[pathlib.Path]:
+    return sorted(
         p for p in src.rglob("*")
         if p.is_file() and p.suffix.lower() in suffixes and not p.name.startswith(".")
+        and (stem is None or p.stem == stem)
     )
+
+
+def find_one(src: pathlib.Path, suffixes: tuple[str, ...], stem: str | None = None) -> pathlib.Path:
+    hits = find_files(src, suffixes, stem)
     if len(hits) != 1:
-        sys.exit(f"expected exactly one {'/'.join(suffixes)} file under {src}, found {len(hits)}")
+        what = f"{stem}{'/'.join(suffixes)}" if stem else "/".join(suffixes)
+        sys.exit(f"expected exactly one {what} under {src}, found {len(hits)}")
     return hits[0]
 
 
@@ -50,6 +60,11 @@ def sips(src: pathlib.Path, dst: pathlib.Path, size: int, fmt: str, quality: int
     if quality is not None:
         cmd += ["-s", "formatOptions", str(quality)]
     subprocess.run(cmd + [str(src), "--out", str(dst)], check=True, capture_output=True)
+
+
+def duration(path: pathlib.Path) -> float:
+    out = subprocess.run(["afinfo", str(path)], check=True, capture_output=True, text=True).stdout
+    return float(re.search(r"estimated duration: ([\d.]+)", out).group(1))
 
 
 # --- ID3v2.3 -----------------------------------------------------------------
@@ -74,14 +89,10 @@ def _strip_id3v2(data: bytes) -> bytes:
     return data[10 + size + footer:]
 
 
-def tag_mp3(src: pathlib.Path, dst: pathlib.Path, title: str, artist: str, year: str, cover_jpeg: bytes) -> None:
-    frames = (
-        _text_frame("TIT2", title)
-        + _text_frame("TPE1", artist)
-        + _text_frame("TYER", year)
-        # APIC: Latin-1 description, MIME type, picture type 3 (front cover), empty description
-        + _frame("APIC", b"\x00" + b"image/jpeg\x00" + b"\x03" + b"\x00" + cover_jpeg)
-    )
+def tag_mp3(src: pathlib.Path, dst: pathlib.Path, tags: dict[str, str], cover_jpeg: bytes) -> None:
+    frames = b"".join(_text_frame(fid, value) for fid, value in tags.items())
+    # APIC: Latin-1 description, MIME type, picture type 3 (front cover), empty description
+    frames += _frame("APIC", b"\x00" + b"image/jpeg\x00" + b"\x03" + b"\x00" + cover_jpeg)
     header = b"ID3\x03\x00\x00" + _syncsafe(len(frames))
     dst.write_bytes(header + frames + _strip_id3v2(src.read_bytes()))
 
@@ -92,43 +103,58 @@ def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--src", required=True, type=pathlib.Path)
     ap.add_argument("--slug", required=True)
-    ap.add_argument("--title", required=True)
+    ap.add_argument("--title", required=True, help="release title, used for the zip and the album tag")
     ap.add_argument("--artist", required=True)
     ap.add_argument("--year", required=True)
+    ap.add_argument("--track", required=True, nargs=2, action="append", metavar=("TITLE", "MASTER_STEM"),
+                    help="one per version, in page order; MASTER_STEM is the master file name without extension")
     args = ap.parse_args()
 
-    wav = find_one(args.src, (".wav",))
-    mp3 = find_one(args.src, (".mp3",))
     cover = find_one(args.src, (".jpg", ".jpeg", ".png"))
-
     out = REPO / args.slug
     out.mkdir(exist_ok=True)
-    stem = slugify(f"{args.artist} {args.title}")
-    nice = f"{args.artist} - {args.title}"
+    dist = REPO / "dist"
+    dist.mkdir(exist_ok=True)
 
     sips(cover, out / "cover.jpg", 1000, "jpeg", 82)
     sips(cover, out / "icon-180.png", 180, "png")
     sips(cover, out / "icon-64.png", 64, "png")
+    cover_web = (out / "cover.jpg").read_bytes()
 
-    shutil.copyfile(wav, out / f"{stem}.wav")
-    tag_mp3(mp3, out / f"{stem}.mp3", args.title, args.artist, args.year, (out / "cover.jpg").read_bytes())
+    release = f"{args.artist} - {args.title}"
+    built = []  # (title, served file stem, readable name)
+    for number, (title, master_stem) in enumerate(args.track, start=1):
+        wav = find_one(args.src, (".wav",), master_stem)
+        mp3 = find_one(args.src, (".mp3",), master_stem)
+        stem = slugify(f"{args.artist} {title}")
+        shutil.copyfile(wav, out / f"{stem}.wav")
+        tag_mp3(mp3, out / f"{stem}.mp3", {
+            "TIT2": title, "TPE1": args.artist, "TALB": args.title,
+            "TRCK": f"{number}/{len(args.track)}", "TYER": args.year,
+        }, cover_web)
+        built.append((title, stem, f"{args.artist} - {title}"))
 
+    zip_path = dist / f"{args.slug}.zip"
     with tempfile.TemporaryDirectory() as tmp:
         full_cover = pathlib.Path(tmp) / "cover.jpg"
         if cover.suffix.lower() in (".jpg", ".jpeg"):
             shutil.copyfile(cover, full_cover)
         else:
             sips(cover, full_cover, 4096, "jpeg", 92)
-        zip_path = out / f"{stem}.zip"
         with zipfile.ZipFile(zip_path, "w") as z:
-            z.write(out / f"{stem}.wav", f"{nice}/{nice}.wav", zipfile.ZIP_DEFLATED, 9)
-            z.write(out / f"{stem}.mp3", f"{nice}/{nice}.mp3", zipfile.ZIP_STORED)
-            z.write(full_cover, f"{nice}/{nice} (Cover).jpg", zipfile.ZIP_STORED)
+            for _, stem, nice in built:
+                z.write(out / f"{stem}.wav", f"{release}/{nice}.wav", zipfile.ZIP_DEFLATED, 9)
+                z.write(out / f"{stem}.mp3", f"{release}/{nice}.mp3", zipfile.ZIP_STORED)
+            z.write(full_cover, f"{release}/{release} (Cover).jpg", zipfile.ZIP_STORED)
 
-    for p in sorted(out.iterdir()):
-        if p.suffix in (".wav", ".mp3", ".zip", ".jpg", ".png"):
-            print(f"{p.stat().st_size / 1e6:8.1f} MB  {p.relative_to(REPO)}")
-    print(f"\ndownload names: {nice}.wav / .mp3 / .zip")
+    mb = lambda p: f"{p.stat().st_size / 1e6:.1f} MB".replace(".", ",")
+    for title, stem, nice in built:
+        exact = duration(out / f"{stem}.mp3")
+        secs = int(exact)  # truncated, like the player's clock
+        print(f"{title}  ({secs // 60}:{secs % 60:02d}, data-duration {exact:.2f})")
+        print(f"  {stem}.mp3  {mb(out / f'{stem}.mp3')}  -> download as \"{nice}.mp3\"")
+        print(f"  {stem}.wav  {mb(out / f'{stem}.wav')}  -> download as \"{nice}.wav\"")
+    print(f"zip  {zip_path.relative_to(REPO)}  {mb(zip_path)}  (folder \"{release}\")")
 
 
 if __name__ == "__main__":
