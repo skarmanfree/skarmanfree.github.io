@@ -126,12 +126,14 @@ body {
   fill: currentColor;
 }
 
-.play .icon-pause,
-.is-playing .play .icon-play {
+.icon-pause,
+.is-playing .play .icon-play,
+.is-playing .is-active .icon-play {
   display: none;
 }
 
-.is-playing .play .icon-pause {
+.is-playing .play .icon-pause,
+.is-playing .is-active .icon-pause {
   display: block;
 }
 
@@ -184,17 +186,99 @@ body {
 .times {
   display: flex;
   justify-content: space-between;
+  gap: 12px;
+  min-width: 0;
   font-size: 0.75rem;
   font-variant-numeric: tabular-nums;
 }
 
-/* --- downloads ------------------------------------------------------------- */
+.now {
+  min-width: 0;
+  overflow: hidden;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 
-.downloads {
+.times > :last-child {
+  flex: none;
+}
+
+/* --- versions ---------------------------------------------------------------- */
+
+.tracks {
+  display: grid;
+  gap: 12px;
+  margin: 24px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.track {
+  padding: 4px 12px 12px;
+  border-radius: 14px;
+  background: rgba(0, 0, 0, 0.1);
+  transition: background-color 0.15s;
+}
+
+.track.is-active {
+  background: rgba(0, 0, 0, 0.22);
+}
+
+.track-play {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 8px 0 12px;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.track-icon {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border: 1.5px solid var(--cream);
+  border-radius: 50%;
+}
+
+.track-icon svg {
+  width: 14px;
+  height: 14px;
+  fill: currentColor;
+}
+
+.track.is-active .track-icon {
+  background: var(--cream);
+  color: var(--ink);
+}
+
+.track-title {
+  flex: 1;
+  min-width: 0;
+  font-weight: 600;
+}
+
+.track-time {
+  flex: none;
+  font-size: 0.8125rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.track-dl {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 12px;
+  gap: 8px;
 }
+
+/* --- downloads ------------------------------------------------------------- */
 
 .btn {
   display: flex;
@@ -202,8 +286,8 @@ body {
   align-items: center;
   justify-content: center;
   gap: 2px;
-  min-height: 60px;
-  padding: 12px;
+  min-height: 56px;
+  padding: 10px 8px;
   border: 1.5px solid var(--cream);
   border-radius: 12px;
   color: var(--cream);
@@ -239,7 +323,8 @@ body {
 }
 
 .btn-all {
-  grid-column: 1 / -1;
+  margin-top: 12px;
+  min-height: 60px;
   border-color: var(--ink);
   background: var(--ink);
 }
@@ -250,6 +335,7 @@ body {
 
 .play:focus-visible,
 .seek:focus-visible,
+.track-play:focus-visible,
 .btn:focus-visible {
   outline: 2px solid var(--cream);
   outline-offset: 3px;
@@ -273,7 +359,7 @@ body {
 }
 
 @media (max-width: 359px) {
-  .downloads {
+  .track-dl {
     grid-template-columns: 1fr;
   }
 }
